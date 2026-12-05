@@ -132,9 +132,15 @@ export default function Layout({ children, notifications = [] }) {
               <Menu className="w-5 h-5" />
             </button>
             <div className="hidden sm:block">
-              <p className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
-                AP SLPRB Prelims Preparation
-              </p>
+              <div className="flex items-center gap-2 flex-wrap">
+                <p className="text-xs font-semibold uppercase tracking-wider text-orange-600 dark:text-orange-400">
+                  AP SLPRB Prelims Preparation
+                </p>
+                <span className="text-slate-300 dark:text-slate-600">•</span>
+                <span className="px-2 py-0.5 rounded-full bg-[#0F2557]/10 dark:bg-orange-500/15 text-[#0F2557] dark:text-orange-300 text-[11px] font-bold">
+                  Developed by B Phaneendra Satya
+                </span>
+              </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">{t('tagline')}</p>
             </div>
           </div>
