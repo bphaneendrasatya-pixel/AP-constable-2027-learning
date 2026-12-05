@@ -1,6 +1,7 @@
 # AP CONSTABLE 2027 – Online Mock Test Series
 
-**Tagline:** *Your Preparation. Your Practice. Your Selection.*
+**Tagline:** *Your Preparation. Your Practice. Your Selection.*  
+**Developed by:** B Phaneendra Satya
 
 A full-stack competitive examination platform dedicated to Andhra Pradesh Police Constable (AP SLPRB) Preliminary Written Examination 2027 preparation.
 

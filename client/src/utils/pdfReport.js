@@ -102,5 +102,10 @@ export function downloadTestResultPdf({ user, test, attempt, rank, totalParticip
     y += 20;
   }
 
+  const pageHeight = doc.internal.pageSize.getHeight();
+  doc.setFontSize(9);
+  doc.setTextColor(100, 116, 139);
+  doc.text('AP CONSTABLE 2027 | Developed by B Phaneendra Satya', 40, pageHeight - 28);
+
   doc.save(`AP-Constable-2027-Result-${attempt?.id || 'Report'}.pdf`);
 }

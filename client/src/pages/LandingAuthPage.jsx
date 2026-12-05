@@ -435,6 +435,12 @@ export default function LandingAuthPage() {
           </div>
         </div>
       </div>
+
+      {/* Developer Credit Footer */}
+      <footer className="max-w-7xl w-full mx-auto px-4 sm:px-6 py-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-300">
+        <span>AP CONSTABLE 2027 – Online Mock Test Series</span>
+        <span className="font-semibold text-orange-300">Developed by B Phaneendra Satya</span>
+      </footer>
     </div>
   );
 }

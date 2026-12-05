@@ -211,6 +211,12 @@ export default function Layout({ children, notifications = [] }) {
         <main className="flex-1 p-4 lg:p-6 max-w-7xl w-full mx-auto">
           {children}
         </main>
+
+        {/* Footer */}
+        <footer className="border-t border-slate-200 dark:border-slate-800 px-4 lg:px-6 py-3.5 text-xs text-slate-500 dark:text-slate-400 flex flex-col sm:flex-row items-center justify-between gap-1 max-w-7xl w-full mx-auto">
+          <span>AP CONSTABLE 2027 • {t('tagline')}</span>
+          <span className="font-semibold text-[#0F2557] dark:text-orange-400">Developed by B Phaneendra Satya</span>
+        </footer>
       </div>
     </div>
   );
