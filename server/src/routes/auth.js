@@ -39,6 +39,13 @@ router.post('/login', (req, res) => {
   if (!row || !verifyPassword(password, row.password_hash)) {
     return res.status(401).json({ error: 'Invalid email or password.' });
   }
+  if (row.role === 'admin') {
+    const isProd = process.env.NODE_ENV === 'production';
+    const adminAllowedInProd = process.env.ALLOW_ADMIN_LOGIN === 'true' && Boolean(process.env.ADMIN_PASSWORD);
+    if (process.env.ALLOW_ADMIN_LOGIN === 'false' || (isProd && !adminAllowedInProd)) {
+      return res.status(403).json({ error: 'Admin login is disabled on this public portal.' });
+    }
+  }
 
   // Update daily streak
   const today = new Date().toISOString().slice(0, 10);
@@ -61,9 +68,12 @@ router.post('/forgot-password', (req, res) => {
     return res.status(400).json({ error: 'Email is required.' });
   }
   const normalizedEmail = email.trim().toLowerCase();
-  const user = db.prepare('SELECT id, email FROM users WHERE email = ?').get(normalizedEmail);
+  const user = db.prepare('SELECT id, email, role FROM users WHERE email = ?').get(normalizedEmail);
   if (!user) {
     return res.status(404).json({ error: 'No account found with that email address.' });
+  }
+  if (user.role === 'admin') {
+    return res.status(403).json({ error: 'Admin password reset is disabled via the public portal.' });
   }
   const code = String(crypto.randomInt(100000, 999999));
   const expires = new Date(Date.now() + 15 * 60 * 1000).toISOString();
@@ -83,7 +93,10 @@ router.post('/reset-password', (req, res) => {
   if (newPassword.length < 6) {
     return res.status(400).json({ error: 'Password must be at least 6 characters long.' });
   }
-  const user = db.prepare('SELECT id, reset_code, reset_code_expires FROM users WHERE email = ?').get(email.trim().toLowerCase());
+  const user = db.prepare('SELECT id, role, reset_code, reset_code_expires FROM users WHERE email = ?').get(email.trim().toLowerCase());
+  if (user?.role === 'admin') {
+    return res.status(403).json({ error: 'Admin password reset is disabled via the public portal.' });
+  }
   if (!user || user.reset_code !== String(code).trim()) {
     return res.status(400).json({ error: 'Invalid reset code.' });
   }

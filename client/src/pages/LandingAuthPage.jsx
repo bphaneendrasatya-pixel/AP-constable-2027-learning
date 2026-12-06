@@ -100,16 +100,11 @@ export default function LandingAuthPage() {
     }
   };
 
-  const fillDemo = (role) => {
+  const fillDemo = () => {
     setMode('login');
     setError('');
-    if (role === 'student') {
-      setEmail('student@apconstable2027.in');
-      setPassword('Constable@2027');
-    } else {
-      setEmail('admin@apconstable2027.in');
-      setPassword('Admin@2027');
-    }
+    setEmail('student@apconstable2027.in');
+    setPassword('Constable@2027');
   };
 
   return (
@@ -258,27 +253,20 @@ export default function LandingAuthPage() {
                   <ArrowRight className="w-4 h-4" />
                 </button>
 
-                {/* Quick Demo Access */}
+                {/* Quick Demo Student Access */}
                 <div className="pt-4 border-t border-slate-100">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Quick Demo Credentials</p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => fillDemo('student')}
-                      className="px-3 py-2 rounded-xl border border-slate-200 hover:border-[#0F2557] hover:bg-slate-50 text-xs font-semibold text-[#0F2557] text-left cursor-pointer"
-                    >
-                      <span className="block font-bold">Demo Student</span>
-                      <span className="text-[10px] text-slate-500">Kiran Reddy (7d streak)</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => fillDemo('admin')}
-                      className="px-3 py-2 rounded-xl border border-slate-200 hover:border-orange-500 hover:bg-orange-50 text-xs font-semibold text-orange-700 text-left cursor-pointer"
-                    >
-                      <span className="block font-bold">Admin Account</span>
-                      <span className="text-[10px] text-slate-500">Manage tests & Q-bank</span>
-                    </button>
-                  </div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Quick Demo Access</p>
+                  <button
+                    type="button"
+                    onClick={fillDemo}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 hover:border-[#0F2557] hover:bg-slate-50 text-xs font-semibold text-[#0F2557] text-left cursor-pointer flex items-center justify-between"
+                  >
+                    <div>
+                      <span className="block font-bold">Demo Student Account</span>
+                      <span className="text-[10px] text-slate-500">Kiran Reddy • Full access to books, courses & mock tests</span>
+                    </div>
+                    <ArrowRight className="w-4 h-4 text-orange-500 shrink-0" />
+                  </button>
                 </div>
               </form>
             )}

@@ -27,9 +27,9 @@ A full-stack competitive examination platform dedicated to Andhra Pradesh Police
    npm run dev:client
    ```
 
-## Demo Accounts
+## Demo Account
 - **Student:** `student@apconstable2027.in` / `Constable@2027`
-- **Admin:** `admin@apconstable2027.in` / `Admin@2027`
+- **Admin Access:** Disabled in production by default for public deployments. To enable private admin access on your own deployment, set `ALLOW_ADMIN_LOGIN=true`, `ADMIN_EMAIL`, and a private `ADMIN_PASSWORD` in your server environment variables.
 
 ## Key Features Implemented
 - **50 Full-Length Mock Tests** (Mock Test 01–50, 200 Qs / 200 Marks / 180 Min, configurable in Admin)

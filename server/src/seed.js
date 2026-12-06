@@ -123,7 +123,19 @@ export function seedDatabase() {
     insertUser.run('Kiran Kumar Reddy', 'student@apconstable2027.in', hashPassword('Constable@2027'), 'student', '9876543210', 'Guntur', 'en', 'OC', 7);
     insertUser.run('Lakshmi Prasanna', 'lakshmi@apconstable2027.in', hashPassword('Constable@2027'), 'student', '9848012345', 'Visakhapatnam', 'te', 'BC', 12);
     insertUser.run('Suresh Babu', 'suresh@apconstable2027.in', hashPassword('Constable@2027'), 'student', '9440011223', 'Tirupati', 'en', 'SC', 5);
-    insertUser.run('AP SLPRB Portal Admin', 'admin@apconstable2027.in', hashPassword('Admin@2027'), 'admin', '9000000001', 'Vijayawada', 'en', 'OC', 30);
+    const adminEmail = (process.env.ADMIN_EMAIL || 'admin@apconstable2027.in').trim().toLowerCase();
+    const adminPass = process.env.ADMIN_PASSWORD || 'Admin@2027';
+    insertUser.run('AP SLPRB Portal Admin', adminEmail, hashPassword(adminPass), 'admin', '9000000001', 'Vijayawada', 'en', 'OC', 30);
+  }
+
+  // Sync admin credentials if ADMIN_EMAIL / ADMIN_PASSWORD env vars are explicitly configured
+  if (process.env.ADMIN_PASSWORD) {
+    const adminEmail = (process.env.ADMIN_EMAIL || 'admin@apconstable2027.in').trim().toLowerCase();
+    const existingAdmin = db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").get();
+    if (existingAdmin) {
+      db.prepare('UPDATE users SET email = ?, password_hash = ? WHERE id = ?')
+        .run(adminEmail, hashPassword(process.env.ADMIN_PASSWORD), existingAdmin.id);
+    }
   }
 
   const testCount = db.prepare('SELECT COUNT(*) as c FROM tests').get().c;
