@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import Layout from '../components/Layout.jsx';
 import { PerformanceTrendChart } from '../components/Charts.jsx';
+import QuestionVisualExplainer from '../components/QuestionVisualExplainer.jsx';
 import { apiFetch } from '../api/client.js';
 import { useTheme } from '../context/ThemeContext.jsx';
 
@@ -439,9 +440,15 @@ export default function DashboardPage() {
                     })}
                   </div>
                   {chosen && (
-                    <p className="text-[11px] text-slate-600 dark:text-slate-300 bg-white dark:bg-slate-900 p-2 rounded-lg border border-slate-200 dark:border-slate-700">
-                      {q.explanation}
-                    </p>
+                    <QuestionVisualExplainer
+                      stacked
+                      subject={q.subject}
+                      topic={q.topic}
+                      questionText={q.question_text}
+                      correctAnswerKey={q.correct_answer}
+                      correctAnswerText={q[`option_${q.correct_answer?.toLowerCase()}`] || ''}
+                      explanation={q.explanation}
+                    />
                   )}
                 </div>
               );

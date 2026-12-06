@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Bookmark, CheckCircle2, XCircle, MinusCircle, Lightbulb, Sparkles, StickyNote, Save } from 'lucide-react';
+import { Bookmark, CheckCircle2, XCircle, MinusCircle, StickyNote, Save } from 'lucide-react';
 import { useTheme } from '../context/ThemeContext.jsx';
+import QuestionVisualExplainer from './QuestionVisualExplainer.jsx';
 
 export default function QuestionReviewCard({
   item,
@@ -125,38 +126,19 @@ export default function QuestionReviewCard({
         })}
       </div>
 
-      {/* Detailed Explanation Box */}
-      <div className="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-4 space-y-2 text-sm">
-        <p className="font-bold text-[#0F2557] dark:text-orange-400">Detailed Explanation:</p>
-        <p className="text-slate-700 dark:text-slate-300 leading-relaxed">{item.explanation}</p>
-
-        {item.wrong_options_explanation && (
-          <p className="text-slate-600 dark:text-slate-400 text-xs pt-1">
-            <span className="font-bold text-slate-700 dark:text-slate-200">Why other options are incorrect: </span>
-            {item.wrong_options_explanation}
-          </p>
-        )}
-
-        {item.math_trick && (
-          <div className="flex items-start gap-2 bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-800/60 rounded-lg p-2.5 text-xs text-orange-900 dark:text-orange-200">
-            <Sparkles className="w-4 h-4 shrink-0 text-orange-500 mt-0.5" />
-            <div><span className="font-bold">Short Trick: </span>{item.math_trick}</div>
-          </div>
-        )}
-
-        {item.gk_fact && (
-          <div className="flex items-start gap-2 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 rounded-lg p-2.5 text-xs text-blue-900 dark:text-blue-200">
-            <Lightbulb className="w-4 h-4 shrink-0 text-blue-600 mt-0.5" />
-            <div><span className="font-bold">Important GK Fact: </span>{item.gk_fact}</div>
-          </div>
-        )}
-
-        {item.related_topic && (
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            <span className="font-semibold">Recommended Topic to Revise:</span> {item.related_topic}
-          </p>
-        )}
-      </div>
+      {/* Colourful Picture & Easy Concept Explanation */}
+      <QuestionVisualExplainer
+        subject={item.subject}
+        topic={item.topic}
+        questionText={qText}
+        correctAnswerKey={item.correct_answer}
+        correctAnswerText={options.find((o) => o.key === item.correct_answer)?.text || ''}
+        explanation={lang === 'te' && item.explanation_te ? item.explanation_te : item.explanation}
+        wrongOptionsExplanation={item.wrong_options_explanation}
+        mathTrick={item.math_trick}
+        gkFact={item.gk_fact}
+        relatedTopic={item.related_topic}
+      />
 
       {noteOpen && onSaveNote && (
         <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">

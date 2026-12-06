@@ -22,6 +22,7 @@ import {
 import Layout from '../components/Layout.jsx';
 import VisualDiagram from '../components/VisualDiagrams.jsx';
 import MyMathsTeacher from '../components/MyMathsTeacher.jsx';
+import QuestionVisualExplainer from '../components/QuestionVisualExplainer.jsx';
 import { apiFetch } from '../api/client.js';
 import { getOfflineBook, queueOfflineAction, saveOfflineBook } from '../utils/offlineStore.js';
 
@@ -697,9 +698,18 @@ export default function BookReaderPage() {
                           })}
                         </div>
                         {detail && (
-                          <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
-                            <strong className="text-emerald-600">Explanation: </strong>{detail.explanation}
-                          </div>
+                          <QuestionVisualExplainer
+                            compact
+                            subject={detail.subject || book.subject}
+                            topic={detail.topic || chapter.title}
+                            questionText={detail.question_text}
+                            correctAnswerKey={detail.correct_answer}
+                            correctAnswerText={detail[`option_${detail.correct_answer?.toLowerCase()}`] || ''}
+                            explanation={detail.explanation}
+                            wrongOptionsExplanation={detail.wrong_options_explanation}
+                            mathTrick={detail.math_trick}
+                            gkFact={detail.gk_fact}
+                          />
                         )}
                       </div>
                     );

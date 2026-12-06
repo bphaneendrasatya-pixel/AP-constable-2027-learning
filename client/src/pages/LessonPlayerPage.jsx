@@ -15,6 +15,7 @@ import {
 import Layout from '../components/Layout.jsx';
 import VisualDiagram from '../components/VisualDiagrams.jsx';
 import MyMathsTeacher from '../components/MyMathsTeacher.jsx';
+import QuestionVisualExplainer from '../components/QuestionVisualExplainer.jsx';
 import { apiFetch } from '../api/client.js';
 import { getOfflineCourse, queueOfflineAction } from '../utils/offlineStore.js';
 
@@ -184,9 +185,19 @@ export default function LessonPlayerPage() {
               })}
             </div>
             {chosen && (
-              <div className={`p-3 rounded-xl text-xs ${isCorrect ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200' : 'bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'}`}>
-                <strong className="mr-1">{isCorrect ? 'Excellent! Correct ✓' : `Not quite — Answer is ${q.correct}:`}</strong>
-                {q.explanation}
+              <div className="space-y-2">
+                <div className={`p-2.5 rounded-xl text-xs font-bold ${isCorrect ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200' : 'bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200'}`}>
+                  {isCorrect ? 'Excellent! Correct ✓' : `Not quite — Answer is ${q.correct}. Let us see the visual explanation below:`}
+                </div>
+                <QuestionVisualExplainer
+                  compact
+                  subject={lesson.subject}
+                  topic={lesson.title}
+                  questionText={q.question}
+                  correctAnswerKey={q.correct}
+                  correctAnswerText={q.options?.[q.correct] || ''}
+                  explanation={q.explanation}
+                />
               </div>
             )}
           </div>

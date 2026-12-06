@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Newspaper, ExternalLink, Calendar, CheckCircle2, Play, Sparkles, Bookmark, Download } from 'lucide-react';
 import Layout from '../components/Layout.jsx';
+import QuestionVisualExplainer from '../components/QuestionVisualExplainer.jsx';
 import { apiFetch } from '../api/client.js';
 import { useTheme } from '../context/ThemeContext.jsx';
 import { getOfflineCurrentAffairs, queueOfflineAction, saveOfflineCurrentAffairs } from '../utils/offlineStore.js';
@@ -212,7 +213,16 @@ export default function CurrentAffairsPage() {
                       })}
                     </div>
                     {detail && (
-                      <p className="text-xs text-slate-600 dark:text-slate-300 pt-1">{detail.explanation}</p>
+                      <QuestionVisualExplainer
+                        compact
+                        subject={detail.subject || 'Current Affairs'}
+                        topic={detail.topic || 'Current Affairs'}
+                        questionText={detail.question_text}
+                        correctAnswerKey={detail.correct_answer}
+                        correctAnswerText={detail[`option_${detail.correct_answer?.toLowerCase()}`] || ''}
+                        explanation={detail.explanation}
+                        gkFact={detail.gk_fact}
+                      />
                     )}
                   </div>
                 );
