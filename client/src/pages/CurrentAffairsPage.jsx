@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Newspaper, ExternalLink, Calendar, CheckCircle2, Play, Sparkles } from 'lucide-react';
+import { Newspaper, ExternalLink, Calendar, CheckCircle2, Play, Sparkles, Bookmark, Download } from 'lucide-react';
 import Layout from '../components/Layout.jsx';
 import { apiFetch } from '../api/client.js';
 import { useTheme } from '../context/ThemeContext.jsx';
+import { getOfflineCurrentAffairs, queueOfflineAction, saveOfflineCurrentAffairs } from '../utils/offlineStore.js';
 
 const CA_CATEGORIES = [
   'all',
@@ -23,6 +24,8 @@ export default function CurrentAffairsPage() {
   const [quizzes, setQuizzes] = useState([]);
   const [category, setCategory] = useState('all');
   const [monthlyOnly, setMonthlyOnly] = useState(false);
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [offlineSaved, setOfflineSaved] = useState(false);
   const [loading, setLoading] = useState(true);
 
   // Interactive Quiz State
@@ -30,27 +33,51 @@ export default function CurrentAffairsPage() {
   const [quizAnswers, setQuizAnswers] = useState({});
   const [quizResult, setQuizResult] = useState(null);
 
-  const loadData = () => {
+  const loadData = async () => {
     setLoading(true);
-    const params = new URLSearchParams();
-    if (category !== 'all') params.set('category', category);
-    if (monthlyOnly) params.set('monthly', 'true');
+    try {
+      const cached = await getOfflineCurrentAffairs();
+      setOfflineSaved(Boolean(cached));
 
-    Promise.all([
-      apiFetch(`/api/current-affairs?${params.toString()}`),
-      apiFetch('/api/current-affairs/quizzes')
-    ])
-      .then(([aData, qData]) => {
+      if (navigator.onLine) {
+        const params = new URLSearchParams();
+        if (category !== 'all') params.set('category', category);
+        if (monthlyOnly) params.set('monthly', 'true');
+        const [aData, qData] = await Promise.all([
+          apiFetch(savedOnly ? '/api/current-affairs/saved' : `/api/current-affairs?${params.toString()}`),
+          apiFetch('/api/current-affairs/quizzes')
+        ]);
         setArticles(aData);
         setQuizzes(qData);
-      })
-      .catch(console.error)
-      .finally(() => setLoading(false));
+      } else if (cached) {
+        setArticles(cached.articles || []);
+        setQuizzes(cached.quizzes || []);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
     loadData();
-  }, [category, monthlyOnly]);
+  }, [category, monthlyOnly, savedOnly]);
+
+  const toggleSaveArticle = async (caId) => {
+    setArticles((prev) => prev.map((a) => (a.id === caId ? { ...a, is_saved: !a.is_saved } : a)));
+    if (navigator.onLine) {
+      await apiFetch(`/api/current-affairs/${caId}/save`, { method: 'POST' });
+    } else {
+      await queueOfflineAction({ type: 'save_ca', caId });
+    }
+  };
+
+  const downloadOfflineCA = async () => {
+    const bundle = await apiFetch('/api/current-affairs/download');
+    await saveOfflineCurrentAffairs(bundle);
+    setOfflineSaved(true);
+  };
 
   const startQuiz = async (quizId) => {
     const res = await apiFetch(`/api/current-affairs/quizzes/${quizId}`);
@@ -81,15 +108,33 @@ export default function CurrentAffairsPage() {
               Dated, source-cited updates across National, International & Andhra Pradesh events (Nov–Dec 2026)
             </p>
           </div>
-          <label className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold cursor-pointer">
-            <input
-              type="checkbox"
-              checked={monthlyOnly}
-              onChange={(e) => setMonthlyOnly(e.target.checked)}
-              className="accent-orange-500"
-            />
-            Monthly Revision Digest Only
-          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs font-bold cursor-pointer">
+              <input
+                type="checkbox"
+                checked={monthlyOnly}
+                onChange={(e) => setMonthlyOnly(e.target.checked)}
+                className="accent-orange-500"
+              />
+              Monthly Digest
+            </label>
+            <button
+              onClick={() => setSavedOnly((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                savedOnly ? 'bg-[#0F2557] text-white border-[#0F2557]' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+              }`}
+            >
+              <Bookmark className="w-3.5 h-3.5" /> Saved Articles
+            </button>
+            <button
+              onClick={downloadOfflineCA}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer ${
+                offlineSaved ? 'bg-emerald-50 border-emerald-300 text-emerald-700' : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800'
+              }`}
+            >
+              <Download className="w-3.5 h-3.5" /> {offlineSaved ? 'Offline Ready ✓' : 'Save Offline'}
+            </button>
+          </div>
         </div>
 
         {/* Daily & Monthly Quizzes Bar */}
@@ -238,18 +283,26 @@ export default function CurrentAffairsPage() {
                   )}
                 </div>
 
-                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs gap-2">
                   <span className="text-slate-500 font-semibold">Source: {art.source_name}</span>
-                  {art.source_url && (
-                    <a
-                      href={art.source_url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-orange-600 font-bold hover:underline"
+                  <div className="flex items-center gap-3">
+                    <button
+                      onClick={() => toggleSaveArticle(art.id)}
+                      className={`inline-flex items-center gap-1 font-bold cursor-pointer ${art.is_saved ? 'text-emerald-600' : 'text-slate-500 hover:text-orange-600'}`}
                     >
-                      Reference <ExternalLink className="w-3 h-3" />
-                    </a>
-                  )}
+                      <Bookmark className={`w-3.5 h-3.5 ${art.is_saved ? 'fill-emerald-600' : ''}`} /> {art.is_saved ? 'Saved' : 'Save'}
+                    </button>
+                    {art.source_url && (
+                      <a
+                        href={art.source_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-orange-600 font-bold hover:underline"
+                      >
+                        Reference <ExternalLink className="w-3 h-3" />
+                      </a>
+                    )}
+                  </div>
                 </div>
               </article>
             ))}

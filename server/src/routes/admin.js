@@ -126,8 +126,9 @@ router.post('/questions', (req, res) => {
       option_a, option_b, option_c, option_d,
       option_a_te, option_b_te, option_c_te, option_d_te,
       correct_answer, explanation, explanation_te, wrong_options_explanation,
-      math_trick, gk_fact, related_topic, question_source, is_verified_pyq, paper_year, language
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      math_trick, gk_fact, related_topic, question_source, is_verified_pyq, paper_year, language,
+      chapter_id, is_important, concept_tag, question_category
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     q.subject,
     q.topic || 'General',
@@ -152,7 +153,11 @@ router.post('/questions', (req, res) => {
     q.question_source || 'Admin Uploaded Question',
     q.is_verified_pyq ? 1 : 0,
     q.paper_year ? Number(q.paper_year) : null,
-    q.language || (q.question_text_te ? 'Bilingual' : 'English')
+    q.language || (q.question_text_te ? 'Bilingual' : 'English'),
+    q.chapter_id ? Number(q.chapter_id) : null,
+    q.is_important ? 1 : 0,
+    q.concept_tag || '',
+    q.question_category || 'Intermediate'
   );
 
   const created = db.prepare('SELECT * FROM questions WHERE id = ?').get(result.lastInsertRowid);
@@ -460,6 +465,114 @@ router.post('/notifications', (req, res) => {
   const result = db.prepare('INSERT INTO notifications (title, message, type, link, is_global) VALUES (?, ?, ?, ?, 1)')
     .run(title, message, type, link);
   res.status(201).json({ id: result.lastInsertRowid, title, message });
+});
+
+// Digital Books & Chapters CMS
+router.get('/books', (req, res) => {
+  const books = db.prepare('SELECT * FROM books ORDER BY display_order ASC, id ASC').all();
+  res.json(books);
+});
+
+router.post('/books', (req, res) => {
+  const { slug, title, title_te = '', subtitle = '', subject, category = 'General Studies', description = '', cover_theme = 'navy', display_order = 13 } = req.body || {};
+  if (!title || !subject) return res.status(400).json({ error: 'Title and subject are required.' });
+  const finalSlug = (slug || title).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const result = db.prepare(`
+    INSERT INTO books (slug, title, title_te, subtitle, subject, category, description, cover_theme, display_order)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(finalSlug, title, title_te, subtitle, subject, category, description || title, cover_theme, Number(display_order));
+  res.status(201).json(db.prepare('SELECT * FROM books WHERE id = ?').get(result.lastInsertRowid));
+});
+
+router.put('/books/:id', (req, res) => {
+  const { title, subtitle, description, subject, category, is_published } = req.body || {};
+  db.prepare(`
+    UPDATE books SET
+      title = COALESCE(?, title),
+      subtitle = COALESCE(?, subtitle),
+      description = COALESCE(?, description),
+      subject = COALESCE(?, subject),
+      category = COALESCE(?, category),
+      is_published = COALESCE(?, is_published)
+    WHERE id = ?
+  `).run(title || null, subtitle ?? null, description ?? null, subject || null, category || null, is_published !== undefined ? (is_published ? 1 : 0) : null, req.params.id);
+  res.json(db.prepare('SELECT * FROM books WHERE id = ?').get(req.params.id));
+});
+
+router.get('/books/:bookId/chapters', (req, res) => {
+  const chapters = db.prepare('SELECT * FROM book_chapters WHERE book_id = ? ORDER BY chapter_number ASC').all(req.params.bookId);
+  res.json(chapters);
+});
+
+router.post('/chapters', (req, res) => {
+  const {
+    book_id, chapter_number, title, title_te = '', subtitle = '', estimated_minutes = 25,
+    status = 'populated', overview = '', sections_json = '[]', solved_examples_json = '[]',
+    formulas_json = '[]', summary_points_json = '[]', revision_notes_json = '[]'
+  } = req.body || {};
+  if (!book_id || !title) return res.status(400).json({ error: 'book_id and title are required.' });
+  const nextNum = chapter_number || (db.prepare('SELECT COALESCE(MAX(chapter_number), 0) + 1 as n FROM book_chapters WHERE book_id = ?').get(book_id).n);
+  const toJsonStr = (val) => (typeof val === 'string' ? val : JSON.stringify(val || []));
+  const result = db.prepare(`
+    INSERT INTO book_chapters (book_id, chapter_number, title, title_te, subtitle, estimated_minutes, status, overview, sections_json, solved_examples_json, formulas_json, summary_points_json, revision_notes_json)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    Number(book_id), Number(nextNum), title, title_te, subtitle, Number(estimated_minutes),
+    status, overview, toJsonStr(sections_json), toJsonStr(solved_examples_json),
+    toJsonStr(formulas_json), toJsonStr(summary_points_json), toJsonStr(revision_notes_json)
+  );
+  res.status(201).json(db.prepare('SELECT * FROM book_chapters WHERE id = ?').get(result.lastInsertRowid));
+});
+
+router.put('/chapters/:id', (req, res) => {
+  const c = req.body || {};
+  const toJsonStr = (val) => (val === undefined ? null : (typeof val === 'string' ? val : JSON.stringify(val)));
+  db.prepare(`
+    UPDATE book_chapters SET
+      title = COALESCE(?, title),
+      subtitle = COALESCE(?, subtitle),
+      status = COALESCE(?, status),
+      overview = COALESCE(?, overview),
+      sections_json = COALESCE(?, sections_json),
+      solved_examples_json = COALESCE(?, solved_examples_json),
+      formulas_json = COALESCE(?, formulas_json),
+      summary_points_json = COALESCE(?, summary_points_json),
+      revision_notes_json = COALESCE(?, revision_notes_json),
+      updated_at = datetime('now')
+    WHERE id = ?
+  `).run(
+    c.title || null, c.subtitle ?? null, c.status || null, c.overview ?? null,
+    toJsonStr(c.sections_json), toJsonStr(c.solved_examples_json),
+    toJsonStr(c.formulas_json), toJsonStr(c.summary_points_json), toJsonStr(c.revision_notes_json),
+    req.params.id
+  );
+  res.json(db.prepare('SELECT * FROM book_chapters WHERE id = ?').get(req.params.id));
+});
+
+router.delete('/chapters/:id', (req, res) => {
+  db.prepare('DELETE FROM book_chapters WHERE id = ?').run(req.params.id);
+  res.json({ ok: true });
+});
+
+// Beginner & Course Lessons CMS
+router.get('/lessons', (req, res) => {
+  res.json(db.prepare('SELECT * FROM learning_lessons ORDER BY course_type ASC, level ASC, lesson_order ASC').all());
+});
+
+router.post('/lessons', (req, res) => {
+  const { course_type = 'maths_from_zero', subject = 'Mathematics', level = 0, lesson_order = 1, title, subtitle = '', duration_minutes = 20, content_json = '{}', status = 'populated' } = req.body || {};
+  if (!title) return res.status(400).json({ error: 'Lesson title is required.' });
+  const contentStr = typeof content_json === 'string' ? content_json : JSON.stringify(content_json || {});
+  const result = db.prepare(`
+    INSERT INTO learning_lessons (course_type, subject, level, lesson_order, title, subtitle, duration_minutes, content_json, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(course_type, subject, Number(level), Number(lesson_order), title, subtitle, Number(duration_minutes), contentStr, status);
+  res.status(201).json(db.prepare('SELECT * FROM learning_lessons WHERE id = ?').get(result.lastInsertRowid));
+});
+
+router.delete('/lessons/:id', (req, res) => {
+  db.prepare('DELETE FROM learning_lessons WHERE id = ?').run(req.params.id);
+  res.json({ ok: true });
 });
 
 export default router;

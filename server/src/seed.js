@@ -2,6 +2,7 @@ import db from './db.js';
 import { hashPassword } from './auth.js';
 import { questionsPart1 } from './questionsPart1.js';
 import { questionsPart2 } from './questionsPart2.js';
+import { seedLearningSystem } from './content/seedLearning.js';
 
 const SUBJECTS = [
   { name: 'Indian History', name_te: 'భారతదేశ చరిత్ర', slug: 'indian-history', category: 'General Studies', topics: ['Indus Valley Civilization', 'Vedic Age', 'Buddhism & Jainism', 'Mauryan & Gupta Empires', 'Delhi Sultanate & Mughals', 'Vijayanagara Empire', 'Indian National Movement'] },
@@ -503,4 +504,7 @@ export function seedDatabase() {
     insertN.run('Daily 100 Questions Challenge Updated', 'Attempt today’s 25 Maths + 25 Reasoning + 50 GK challenge to maintain your study streak.', 'challenge', '/tests');
     insertN.run('AP SLPRB 2027 Pattern Notice', 'Exam pattern & negative marking are currently set to latest AP SLPRB Prelims norms and remain admin-configurable for the 2027 notification.', 'alert', '/tests');
   }
+
+  // Seed 12 Digital Books, 60+ Chapters, Maths From Zero, English/Reasoning/GK Courses, Chapter Question Banks & Tests
+  seedLearningSystem();
 }

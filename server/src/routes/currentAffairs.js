@@ -24,11 +24,52 @@ router.get('/', requireAuth, (req, res) => {
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
   const items = db.prepare(`SELECT * FROM current_affairs ${where} ORDER BY published_date DESC, id DESC`).all(...params);
+  const savedIds = new Set(
+    db.prepare('SELECT ca_id FROM user_saved_current_affairs WHERE user_id = ?').all(req.user.id).map((r) => r.ca_id)
+  );
   res.json(items.map((item) => ({
     ...item,
     key_points: JSON.parse(item.key_points || '[]'),
-    is_monthly_digest: Boolean(item.is_monthly_digest)
+    is_monthly_digest: Boolean(item.is_monthly_digest),
+    is_saved: savedIds.has(item.id)
   })));
+});
+
+router.get('/saved', requireAuth, (req, res) => {
+  const items = db.prepare(`
+    SELECT ca.*, sca.saved_at
+    FROM user_saved_current_affairs sca
+    JOIN current_affairs ca ON sca.ca_id = ca.id
+    WHERE sca.user_id = ?
+    ORDER BY sca.saved_at DESC
+  `).all(req.user.id);
+  res.json(items.map((item) => ({
+    ...item,
+    key_points: JSON.parse(item.key_points || '[]'),
+    is_monthly_digest: Boolean(item.is_monthly_digest),
+    is_saved: true
+  })));
+});
+
+router.post('/:id/save', requireAuth, (req, res) => {
+  const caId = Number(req.params.id);
+  const existing = db.prepare('SELECT id FROM user_saved_current_affairs WHERE user_id = ? AND ca_id = ?').get(req.user.id, caId);
+  if (existing) {
+    db.prepare('DELETE FROM user_saved_current_affairs WHERE id = ?').run(existing.id);
+    return res.json({ saved: false });
+  }
+  db.prepare('INSERT INTO user_saved_current_affairs (user_id, ca_id) VALUES (?, ?)').run(req.user.id, caId);
+  res.json({ saved: true });
+});
+
+router.get('/download', requireAuth, (req, res) => {
+  const articles = db.prepare('SELECT * FROM current_affairs ORDER BY published_date DESC, id DESC').all().map((item) => ({
+    ...item,
+    key_points: JSON.parse(item.key_points || '[]'),
+    is_monthly_digest: Boolean(item.is_monthly_digest)
+  }));
+  const quizzes = db.prepare('SELECT * FROM current_affairs_quizzes ORDER BY quiz_date DESC').all();
+  res.json({ downloaded_at: new Date().toISOString(), articles, quizzes });
 });
 
 router.get('/quizzes', requireAuth, (req, res) => {

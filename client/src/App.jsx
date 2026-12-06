@@ -14,6 +14,10 @@ import BookmarksRevisionPage from './pages/BookmarksRevisionPage.jsx';
 import LeaderboardPage from './pages/LeaderboardPage.jsx';
 import ProfilePage from './pages/ProfilePage.jsx';
 import AdminPanelPage from './pages/AdminPanelPage.jsx';
+import DigitalLibraryPage from './pages/DigitalLibraryPage.jsx';
+import BookReaderPage from './pages/BookReaderPage.jsx';
+import MathsFromZeroPage from './pages/MathsFromZeroPage.jsx';
+import LessonPlayerPage from './pages/LessonPlayerPage.jsx';
 
 function ProtectedRoute({ children, adminOnly = false }) {
   const { user, loading } = useAuth();
@@ -44,6 +48,11 @@ export default function App() {
           <Routes>
             <Route path="/auth" element={<PublicAuthRoute />} />
             <Route path="/dashboard" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+            <Route path="/books" element={<ProtectedRoute><DigitalLibraryPage /></ProtectedRoute>} />
+            <Route path="/books/:slug" element={<ProtectedRoute><BookReaderPage /></ProtectedRoute>} />
+            <Route path="/books/:slug/chapter/:chapterNum" element={<ProtectedRoute><BookReaderPage /></ProtectedRoute>} />
+            <Route path="/maths-from-zero" element={<ProtectedRoute><MathsFromZeroPage /></ProtectedRoute>} />
+            <Route path="/learn/:courseType/:lessonId" element={<ProtectedRoute><LessonPlayerPage /></ProtectedRoute>} />
             <Route path="/tests" element={<ProtectedRoute><MockTestsPage /></ProtectedRoute>} />
             <Route path="/exam/:attemptId" element={<ProtectedRoute><ExamEnginePage /></ProtectedRoute>} />
             <Route path="/results/:attemptId" element={<ProtectedRoute><ResultsPage /></ProtectedRoute>} />

@@ -21,7 +21,7 @@ router.get('/subjects', (req, res) => {
 });
 
 router.get('/', requireAuth, (req, res) => {
-  const { category, subject, difficulty, search, includeUnpublished } = req.query;
+  const { category, subject, difficulty, search, test_format, includeUnpublished } = req.query;
   const conditions = [];
   const params = [];
 
@@ -31,6 +31,10 @@ router.get('/', requireAuth, (req, res) => {
   if (category && category !== 'all') {
     conditions.push('category = ?');
     params.push(category);
+  }
+  if (test_format && test_format !== 'all') {
+    conditions.push('test_format = ?');
+    params.push(test_format);
   }
   if (subject && subject !== 'all') {
     conditions.push('subject = ?');
@@ -50,7 +54,7 @@ router.get('/', requireAuth, (req, res) => {
   const tests = db.prepare(`
     SELECT id, title, title_te, category, sub_category, subject, difficulty, description,
            total_questions, total_marks, duration_minutes, negative_marking,
-           is_published, scheduled_at, paper_year, source_label, created_at
+           is_published, scheduled_at, paper_year, source_label, test_format, chapter_id, created_at
     FROM tests
     ${where}
     ORDER BY

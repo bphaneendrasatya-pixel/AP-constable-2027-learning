@@ -126,7 +126,7 @@ export default function LandingAuthPage() {
           </div>
         </div>
         <div className="hidden sm:flex items-center gap-3 text-xs font-semibold text-slate-200">
-          <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/15">AP SLPRB Prelims Platform</span>
+          <span className="px-3 py-1.5 rounded-full bg-white/10 border border-white/15">Developed by B Phaneendra Satya</span>
           <span className="px-3 py-1.5 rounded-full bg-orange-500/20 border border-orange-400/30 text-orange-300">English & తెలుగు</span>
         </div>
       </div>
@@ -144,8 +144,9 @@ export default function LandingAuthPage() {
             Train Like the Real <span className="text-orange-400">AP SLPRB Exam</span>
           </h2>
           <p className="text-slate-200 text-base sm:text-lg max-w-2xl leading-relaxed">
-            Experience 50 full-length 200-question exam simulations, 14 subject-wise tests, the Daily 100 Questions Challenge, Weakness Detector, bilingual English & Telugu interface, and verified Current Affairs.
+            All-in-one digital coaching institute with 12 complete textbooks, Maths From Zero, My Maths Teacher, 50 full-length 200-question exam simulations, Personal Revision Hub, and Current Affairs.
           </p>
+          <p className="text-xs font-bold text-orange-300">Developed by B Phaneendra Satya</p>
 
           {/* 4 Spotlight Cards matching Recommended App Structure */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">

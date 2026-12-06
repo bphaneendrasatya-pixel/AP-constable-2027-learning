@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -16,24 +16,57 @@ import {
   Moon,
   Flame,
   Bell,
-  Languages
+  Languages,
+  BookOpen,
+  GraduationCap,
+  Wifi,
+  WifiOff,
+  RefreshCw
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTheme } from '../context/ThemeContext.jsx';
+import { apiFetch } from '../api/client.js';
+import { getPendingSyncQueue, syncPendingOfflineActions } from '../utils/offlineStore.js';
+import MyMathsTeacher from './MyMathsTeacher.jsx';
 
 export default function Layout({ children, notifications = [] }) {
   const { user, logout } = useAuth();
   const { darkMode, toggleDarkMode, lang, setLang, t } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [online, setOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const [pendingSync, setPendingSync] = useState(0);
+  const [teacherOpen, setTeacherOpen] = useState(false);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const refreshPending = async () => {
+      const q = await getPendingSyncQueue();
+      setPendingSync(q.length);
+    };
+    refreshPending();
+    const handleOnline = async () => {
+      setOnline(true);
+      const res = await syncPendingOfflineActions(apiFetch).catch(() => ({ pending: 0 }));
+      setPendingSync(res.pending || 0);
+    };
+    const handleOffline = () => setOnline(false);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
 
   const navItems = [
     { to: '/dashboard', label: t('dashboard'), icon: LayoutDashboard },
+    { to: '/books', label: 'Digital Library (12)', icon: BookOpen },
+    { to: '/maths-from-zero', label: 'Maths From Zero', icon: GraduationCap },
     { to: '/tests', label: t('mockTests'), icon: FileCheck2 },
     { to: '/current-affairs', label: t('currentAffairs'), icon: Newspaper },
     { to: '/previous-papers', label: t('previousPapers'), icon: History },
-    { to: '/bookmarks', label: t('bookmarksRevision'), icon: BookmarkCheck },
+    { to: '/bookmarks', label: 'Personal Revision', icon: BookmarkCheck },
     { to: '/leaderboard', label: t('leaderboard'), icon: Trophy },
     { to: '/profile', label: t('profile'), icon: UserCircle }
   ];
@@ -72,6 +105,7 @@ export default function Layout({ children, notifications = [] }) {
               <div>
                 <h1 className="font-extrabold text-base tracking-wide leading-tight">{t('appName')}</h1>
                 <p className="text-[11px] text-orange-300 font-medium">{t('studentPortal')}</p>
+                <p className="text-[10px] text-slate-300 font-semibold mt-0.5">Developed by B Phaneendra Satya</p>
               </div>
             </div>
           </div>
@@ -146,6 +180,35 @@ export default function Layout({ children, notifications = [] }) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
+            {/* Offline / Sync Indicator */}
+            <button
+              onClick={async () => {
+                if (online && pendingSync > 0) {
+                  const res = await syncPendingOfflineActions(apiFetch).catch(() => ({ pending: pendingSync }));
+                  setPendingSync(res.pending || 0);
+                }
+              }}
+              title={online ? 'Online & Synced' : 'Offline Mode — Saved content works offline'}
+              className={`hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-[11px] font-bold border ${
+                online
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                  : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300'
+              }`}
+            >
+              {online ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+              <span>{online ? (pendingSync > 0 ? `Sync (${pendingSync})` : 'Online') : 'Offline'}</span>
+              {online && pendingSync > 0 && <RefreshCw className="w-3 h-3 animate-spin" />}
+            </button>
+
+            {/* Quick My Maths Teacher Button */}
+            <button
+              onClick={() => setTeacherOpen(true)}
+              title="Open My Maths Teacher"
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold cursor-pointer"
+            >
+              <GraduationCap className="w-3.5 h-3.5" /> Maths Teacher
+            </button>
+
             {/* Daily Study Streak */}
             <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-orange-50 dark:bg-orange-950/50 border border-orange-200 dark:border-orange-800 text-orange-700 dark:text-orange-300 text-xs font-bold">
               <Flame className="w-3.5 h-3.5 fill-orange-500 text-orange-500" />
@@ -224,6 +287,7 @@ export default function Layout({ children, notifications = [] }) {
           <span className="font-semibold text-[#0F2557] dark:text-orange-400">Developed by B Phaneendra Satya</span>
         </footer>
       </div>
+      <MyMathsTeacher isOpen={teacherOpen} onClose={() => setTeacherOpen(false)} />
     </div>
   );
 }

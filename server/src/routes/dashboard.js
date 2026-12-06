@@ -118,6 +118,71 @@ router.get('/summary', requireAuth, (req, res) => {
 
   const bookmarksCount = db.prepare('SELECT COUNT(*) as c FROM bookmarks WHERE user_id = ?').get(userId).c;
 
+  // Zero-to-Hero Learning Centre Progress
+  const booksTotal = db.prepare('SELECT COUNT(*) as c FROM books WHERE is_published = 1').get().c;
+  const chaptersTotal = db.prepare("SELECT COUNT(*) as c FROM book_chapters WHERE status = 'populated'").get().c;
+  const chaptersCompleted = db.prepare('SELECT COUNT(*) as c FROM user_reading_progress WHERE user_id = ? AND is_completed = 1').get(userId).c;
+
+  const lessonRows = db.prepare(`
+    SELECT ll.id, ll.course_type, ll.level, COALESCE(ulp.is_completed, 0) as is_completed
+    FROM learning_lessons ll
+    LEFT JOIN user_lesson_progress ulp ON ll.id = ulp.lesson_id AND ulp.user_id = ?
+  `).all(userId);
+
+  const levelStats = { 0: { total: 0, completed: 0 }, 1: { total: 0, completed: 0 }, 2: { total: 0, completed: 0 }, 3: { total: 0, completed: 0 } };
+  for (const lr of lessonRows) {
+    if (levelStats[lr.level]) {
+      levelStats[lr.level].total++;
+      if (lr.is_completed) levelStats[lr.level].completed++;
+    }
+  }
+
+  const lastRead = db.prepare(`
+    SELECT rp.book_id, rp.chapter_id, rp.scroll_position, rp.last_read_at,
+           b.slug as book_slug, b.title as book_title, bc.chapter_number, bc.title as chapter_title
+    FROM user_reading_progress rp
+    JOIN books b ON rp.book_id = b.id
+    JOIN book_chapters bc ON rp.chapter_id = bc.id
+    WHERE rp.user_id = ?
+    ORDER BY rp.last_read_at DESC
+    LIMIT 1
+  `).get(userId) || null;
+
+  const libraryPreview = db.prepare('SELECT id, slug, title, subtitle, subject, cover_theme FROM books WHERE is_published = 1 ORDER BY display_order ASC LIMIT 6').all();
+
+  const totalLessons = lessonRows.length;
+  const completedLessons = lessonRows.filter((l) => l.is_completed).length;
+  const readingFactor = chaptersTotal > 0 ? (chaptersCompleted / chaptersTotal) * 35 : 0;
+  const lessonFactor = totalLessons > 0 ? (completedLessons / totalLessons) * 35 : 0;
+  const testFactor = (Math.min(100, overallAccuracy) / 100) * 30;
+  const examReadiness = Math.min(100, Math.round(readingFactor + lessonFactor + (totalMocksAttempted > 0 ? testFactor : 0)));
+
+  let improvementPercent = 0;
+  if (performanceTrend.length >= 2) {
+    const first = performanceTrend[0].scorePercent || 0;
+    const last = performanceTrend[performanceTrend.length - 1].scorePercent || 0;
+    improvementPercent = Number((last - first).toFixed(1));
+  }
+
+  const weakChapters = db.prepare(`
+    SELECT q.chapter_id, bc.title as chapter_title, b.slug as book_slug, bc.chapter_number, COUNT(*) as mistake_count
+    FROM user_mistakes m
+    JOIN questions q ON m.question_id = q.id
+    JOIN book_chapters bc ON q.chapter_id = bc.id
+    JOIN books b ON bc.book_id = b.id
+    WHERE m.user_id = ? AND m.resolved = 0 AND q.chapter_id IS NOT NULL
+    GROUP BY q.chapter_id
+    ORDER BY mistake_count DESC
+    LIMIT 4
+  `).all(userId);
+
+  const encouragingMessage =
+    completedLessons === 0 && chaptersCompleted === 0
+      ? 'Welcome! Start Maths From Zero or open any Digital Book — we will guide you step by step!'
+      : improvementPercent > 0
+      ? `Great progress! You improved by +${improvementPercent}% and completed ${completedLessons} lessons!`
+      : `One more step towards your police constable goal! ${chaptersCompleted} chapters and ${completedLessons} lessons completed.`;
+
   res.json({
     metrics: {
       total_mocks_attempted: totalMocksAttempted,
@@ -130,6 +195,21 @@ router.get('/summary', requireAuth, (req, res) => {
       streak_days: req.user.streak_days || 1,
       bookmarks_count: bookmarksCount
     },
+    zero_to_hero: {
+      books_total: booksTotal,
+      chapters_total: chaptersTotal,
+      chapters_completed: chaptersCompleted,
+      foundation: levelStats[0],
+      basic: levelStats[1],
+      intermediate: levelStats[2],
+      advanced: levelStats[3],
+      exam_readiness_percent: examReadiness,
+      improvement_percent: improvementPercent,
+      weak_chapters: weakChapters,
+      last_read: lastRead,
+      encouraging_message: encouragingMessage
+    },
+    library_preview: libraryPreview,
     countdown: {
       exam_target_date: targetDateStr,
       days_remaining: daysRemaining,

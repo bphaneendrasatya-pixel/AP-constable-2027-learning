@@ -183,11 +183,145 @@ export function initSchema() {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS books (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT UNIQUE NOT NULL,
+      title TEXT NOT NULL,
+      title_te TEXT DEFAULT '',
+      subtitle TEXT DEFAULT '',
+      subject TEXT NOT NULL,
+      category TEXT NOT NULL,
+      description TEXT NOT NULL,
+      cover_theme TEXT NOT NULL DEFAULT 'navy',
+      display_order INTEGER NOT NULL DEFAULT 1,
+      is_published INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS book_chapters (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+      chapter_number INTEGER NOT NULL,
+      title TEXT NOT NULL,
+      title_te TEXT DEFAULT '',
+      subtitle TEXT DEFAULT '',
+      estimated_minutes INTEGER NOT NULL DEFAULT 25,
+      status TEXT NOT NULL DEFAULT 'populated' CHECK (status IN ('populated', 'pending')),
+      overview TEXT NOT NULL DEFAULT '',
+      sections_json TEXT NOT NULL DEFAULT '[]',
+      solved_examples_json TEXT NOT NULL DEFAULT '[]',
+      formulas_json TEXT NOT NULL DEFAULT '[]',
+      summary_points_json TEXT NOT NULL DEFAULT '[]',
+      revision_notes_json TEXT NOT NULL DEFAULT '[]',
+      chapter_test_id INTEGER,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(book_id, chapter_number)
+    );
+
+    CREATE TABLE IF NOT EXISTS learning_lessons (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      course_type TEXT NOT NULL,
+      subject TEXT NOT NULL,
+      level INTEGER NOT NULL DEFAULT 0 CHECK (level IN (0, 1, 2, 3)),
+      lesson_order INTEGER NOT NULL DEFAULT 1,
+      title TEXT NOT NULL,
+      subtitle TEXT DEFAULT '',
+      duration_minutes INTEGER NOT NULL DEFAULT 20,
+      content_json TEXT NOT NULL DEFAULT '{}',
+      book_chapter_id INTEGER,
+      status TEXT NOT NULL DEFAULT 'populated' CHECK (status IN ('populated', 'pending')),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS user_mistakes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+      selected_answer TEXT DEFAULT '',
+      source_context TEXT DEFAULT '',
+      times_wrong INTEGER NOT NULL DEFAULT 1,
+      resolved INTEGER NOT NULL DEFAULT 0,
+      last_wrong_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(user_id, question_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS user_reading_progress (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+      chapter_id INTEGER NOT NULL REFERENCES book_chapters(id) ON DELETE CASCADE,
+      is_completed INTEGER NOT NULL DEFAULT 0,
+      scroll_position REAL NOT NULL DEFAULT 0,
+      last_section_id TEXT DEFAULT '',
+      last_read_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(user_id, chapter_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS user_book_annotations (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      book_id INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+      chapter_id INTEGER NOT NULL REFERENCES book_chapters(id) ON DELETE CASCADE,
+      section_id TEXT DEFAULT '',
+      annotation_type TEXT NOT NULL CHECK (annotation_type IN ('bookmark', 'highlight', 'note')),
+      excerpt TEXT DEFAULT '',
+      note_text TEXT DEFAULT '',
+      color TEXT DEFAULT 'amber',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS user_lesson_progress (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      lesson_id INTEGER NOT NULL REFERENCES learning_lessons(id) ON DELETE CASCADE,
+      is_completed INTEGER NOT NULL DEFAULT 0,
+      score_percent REAL DEFAULT 0,
+      completed_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(user_id, lesson_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS user_saved_current_affairs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      ca_id INTEGER NOT NULL REFERENCES current_affairs(id) ON DELETE CASCADE,
+      saved_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(user_id, ca_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS user_formulas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      subject TEXT NOT NULL,
+      title TEXT NOT NULL,
+      formula_text TEXT NOT NULL,
+      notes TEXT DEFAULT '',
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     CREATE INDEX IF NOT EXISTS idx_attempts_user ON attempts(user_id);
     CREATE INDEX IF NOT EXISTS idx_attempts_test ON attempts(test_id);
     CREATE INDEX IF NOT EXISTS idx_questions_subject ON questions(subject);
     CREATE INDEX IF NOT EXISTS idx_bookmarks_user ON bookmarks(user_id);
+    CREATE INDEX IF NOT EXISTS idx_chapters_book ON book_chapters(book_id);
+    CREATE INDEX IF NOT EXISTS idx_reading_user ON user_reading_progress(user_id, book_id);
+    CREATE INDEX IF NOT EXISTS idx_annotations_user ON user_book_annotations(user_id, chapter_id);
+    CREATE INDEX IF NOT EXISTS idx_lessons_course ON learning_lessons(course_type, level);
   `);
+
+  // Safe column migrations on existing tables
+  const addColIfMissing = (table, colName, colDef) => {
+    const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+    if (!cols.includes(colName)) {
+      db.exec(`ALTER TABLE ${table} ADD COLUMN ${colName} ${colDef};`);
+    }
+  };
+
+  addColIfMissing('questions', 'chapter_id', 'INTEGER');
+  addColIfMissing('questions', 'is_important', 'INTEGER NOT NULL DEFAULT 0');
+  addColIfMissing('questions', 'concept_tag', "TEXT DEFAULT ''");
+  addColIfMissing('questions', 'question_category', "TEXT DEFAULT 'Intermediate'");
+  addColIfMissing('tests', 'chapter_id', 'INTEGER');
+  addColIfMissing('tests', 'test_format', "TEXT DEFAULT 'standard'");
 }
 
 export default db;

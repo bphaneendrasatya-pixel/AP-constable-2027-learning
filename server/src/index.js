@@ -12,6 +12,8 @@ import dashboardRoutes from './routes/dashboard.js';
 import bookmarksRoutes from './routes/bookmarks.js';
 import currentAffairsRoutes from './routes/currentAffairs.js';
 import adminRoutes from './routes/admin.js';
+import booksRoutes from './routes/books.js';
+import coursesRoutes from './routes/courses.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3001;
@@ -35,6 +37,8 @@ app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/bookmarks', bookmarksRoutes);
 app.use('/api/current-affairs', currentAffairsRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/books', booksRoutes);
+app.use('/api/courses', coursesRoutes);
 
 // Serve production React build when present
 const clientDist = path.resolve(__dirname, '../../client/dist');

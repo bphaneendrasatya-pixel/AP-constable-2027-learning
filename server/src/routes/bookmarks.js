@@ -154,4 +154,159 @@ router.post('/practice-quiz', requireAuth, (req, res) => {
   res.status(201).json({ attemptId: attemptResult.lastInsertRowid, testId });
 });
 
+// Complete Personal Revision Hub (Bookmarks, Mistakes, Important Qs, Formula Book, Notes, Completed Chapters, Weak Topics, Auto-Recommendations)
+router.get('/revision-hub', requireAuth, (req, res) => {
+  const userId = req.user.id;
+
+  const bookmarkedQuestions = db.prepare(`
+    SELECT b.id as bookmark_id, b.personal_note, b.created_at as bookmarked_at, q.*
+    FROM bookmarks b
+    JOIN questions q ON b.question_id = q.id
+    WHERE b.user_id = ?
+    ORDER BY b.id DESC
+  `).all(userId);
+
+  const bookAnnotations = db.prepare(`
+    SELECT a.*, b.title as book_title, b.slug as book_slug, bc.chapter_number, bc.title as chapter_title
+    FROM user_book_annotations a
+    JOIN books b ON a.book_id = b.id
+    JOIN book_chapters bc ON a.chapter_id = bc.id
+    WHERE a.user_id = ?
+    ORDER BY a.id DESC
+  `).all(userId);
+
+  const chapterMistakes = db.prepare(`
+    SELECT m.selected_answer as last_wrong_answer, m.source_context, m.times_wrong, m.last_wrong_at, q.*
+    FROM user_mistakes m
+    JOIN questions q ON m.question_id = q.id
+    WHERE m.user_id = ? AND m.resolved = 0
+    ORDER BY m.last_wrong_at DESC
+  `).all(userId);
+
+  const importantQuestions = db.prepare(`
+    SELECT * FROM questions WHERE is_important = 1 ORDER BY id DESC LIMIT 60
+  `).all();
+
+  const completedChapters = db.prepare(`
+    SELECT rp.*, b.title as book_title, b.slug as book_slug, b.subject, bc.chapter_number, bc.title as chapter_title, bc.revision_notes_json
+    FROM user_reading_progress rp
+    JOIN books b ON rp.book_id = b.id
+    JOIN book_chapters bc ON rp.chapter_id = bc.id
+    WHERE rp.user_id = ? AND rp.is_completed = 1
+    ORDER BY rp.last_read_at DESC
+  `).all(userId).map((r) => ({
+    ...r,
+    revision_notes: JSON.parse(r.revision_notes_json || '[]')
+  }));
+
+  // Chapter formulas across all populated chapters
+  const chapterFormulasRaw = db.prepare(`
+    SELECT bc.id as chapter_id, bc.chapter_number, bc.title as chapter_title, bc.formulas_json, b.subject, b.title as book_title, b.slug as book_slug
+    FROM book_chapters bc
+    JOIN books b ON bc.book_id = b.id
+    WHERE bc.formulas_json != '[]' AND bc.formulas_json != ''
+    ORDER BY b.display_order ASC, bc.chapter_number ASC
+  `).all();
+
+  const bookFormulas = [];
+  for (const ch of chapterFormulasRaw) {
+    try {
+      const list = JSON.parse(ch.formulas_json || '[]');
+      for (const f of list) {
+        bookFormulas.push({
+          ...f,
+          subject: ch.subject,
+          book_title: ch.book_title,
+          book_slug: ch.book_slug,
+          chapter_number: ch.chapter_number,
+          chapter_title: ch.chapter_title
+        });
+      }
+    } catch {}
+  }
+
+  const personalFormulas = db.prepare('SELECT * FROM user_formulas WHERE user_id = ? ORDER BY id DESC').all(userId);
+
+  // Weak topics & auto-recommended revision from attempts & user_mistakes
+  const weakSubjectCounts = {};
+  for (const m of chapterMistakes) {
+    weakSubjectCounts[m.subject] = (weakSubjectCounts[m.subject] || 0) + m.times_wrong;
+  }
+
+  const submittedAttempts = db.prepare("SELECT subject_breakdown FROM attempts WHERE user_id = ? AND status = 'submitted'").all(userId);
+  const subjTotals = {};
+  for (const a of submittedAttempts) {
+    try {
+      const sb = JSON.parse(a.subject_breakdown || '{}');
+      for (const [subj, st] of Object.entries(sb)) {
+        if (!subjTotals[subj]) subjTotals[subj] = { correct: 0, attempted: 0 };
+        subjTotals[subj].correct += st.correct || 0;
+        subjTotals[subj].attempted += (st.correct || 0) + (st.incorrect || 0);
+      }
+    } catch {}
+  }
+
+  const weakTopics = [];
+  for (const [subj, st] of Object.entries(subjTotals)) {
+    if (st.attempted > 0) {
+      const acc = Math.round((st.correct / st.attempted) * 100);
+      if (acc < 65) {
+        weakTopics.push({ subject: subj, accuracy: acc, attempted: st.attempted, source: 'Mock Tests' });
+      }
+    }
+  }
+  for (const [subj, count] of Object.entries(weakSubjectCounts)) {
+    if (!weakTopics.find((w) => w.subject === subj)) {
+      weakTopics.push({ subject: subj, accuracy: Math.max(20, 70 - count * 10), attempted: count, source: 'Practice Mistakes' });
+    }
+  }
+
+  // Recommend chapters & books matching weak topics
+  const recommendations = [];
+  for (const wt of weakTopics.slice(0, 4)) {
+    const matchingBook = db.prepare('SELECT id, slug, title FROM books WHERE subject = ? LIMIT 1').get(wt.subject)
+      || db.prepare("SELECT id, slug, title FROM books WHERE title LIKE ? LIMIT 1").get(`%${wt.subject.split(' ')[0]}%`);
+    recommendations.push({
+      subject: wt.subject,
+      reason: `Accuracy is ${wt.accuracy}% — review fundamentals and solved examples`,
+      action_label: matchingBook ? `Read ${matchingBook.title}` : 'Practice Basic Questions',
+      link: matchingBook ? `/books/${matchingBook.slug}` : '/maths-from-zero'
+    });
+  }
+  if (recommendations.length === 0) {
+    recommendations.push({
+      subject: 'Arithmetic Basics & Revision',
+      reason: 'Daily consistency keeps your speed sharp for 31 Jan 2027',
+      action_label: 'Continue Maths From Zero',
+      link: '/maths-from-zero'
+    });
+  }
+
+  res.json({
+    question_bookmarks: bookmarkedQuestions,
+    book_annotations: bookAnnotations,
+    chapter_mistakes: chapterMistakes,
+    important_questions: importantQuestions,
+    completed_chapters: completedChapters,
+    book_formulas: bookFormulas,
+    personal_formulas: personalFormulas,
+    weak_topics: weakTopics,
+    recommendations
+  });
+});
+
+router.post('/formulas', requireAuth, (req, res) => {
+  const { subject = 'Mathematics', title, formula_text, notes = '' } = req.body || {};
+  if (!title || !formula_text) return res.status(400).json({ error: 'Title and formula text are required.' });
+  const result = db.prepare('INSERT INTO user_formulas (user_id, subject, title, formula_text, notes) VALUES (?, ?, ?, ?, ?)')
+    .run(req.user.id, subject, title, formula_text, notes);
+  const created = db.prepare('SELECT * FROM user_formulas WHERE id = ?').get(result.lastInsertRowid);
+  res.status(201).json(created);
+});
+
+router.delete('/formulas/:id', requireAuth, (req, res) => {
+  db.prepare('DELETE FROM user_formulas WHERE id = ? AND user_id = ?').run(req.params.id, req.user.id);
+  res.json({ ok: true });
+});
+
 export default router;

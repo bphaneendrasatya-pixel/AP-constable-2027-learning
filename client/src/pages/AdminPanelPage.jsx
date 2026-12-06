@@ -10,7 +10,9 @@ import {
   Trash2,
   Eye,
   EyeOff,
-  Newspaper
+  Newspaper,
+  BookOpen,
+  GraduationCap
 } from 'lucide-react';
 import Layout from '../components/Layout.jsx';
 import { apiFetch, getToken } from '../api/client.js';
@@ -23,7 +25,16 @@ export default function AdminPanelPage() {
   const [tests, setTests] = useState([]);
   const [students, setStudents] = useState([]);
   const [subjects, setSubjects] = useState([]);
+  const [books, setBooks] = useState([]);
+  const [selectedBookId, setSelectedBookId] = useState('');
+  const [bookChapters, setBookChapters] = useState([]);
+  const [lessons, setLessons] = useState([]);
   const [statusMsg, setStatusMsg] = useState('');
+
+  // Add Book / Chapter / Lesson forms
+  const [bForm, setBForm] = useState({ title: '', subject: 'General Studies', category: 'General Studies', subtitle: '', description: '' });
+  const [chForm, setChForm] = useState({ book_id: '', title: '', subtitle: '', status: 'populated', overview: '', section_heading: '', section_body: '', revision_note: '' });
+  const [lForm, setLForm] = useState({ course_type: 'maths_from_zero', subject: 'Mathematics', level: 0, lesson_order: 1, title: '', subtitle: '', what_is_it: '', simple_example: '' });
 
   // Add Question form
   const [qForm, setQForm] = useState({
@@ -70,13 +81,15 @@ export default function AdminPanelPage() {
   });
 
   const loadAll = async () => {
-    const [ov, cfg, qRes, tRes, stRes, subRes] = await Promise.all([
+    const [ov, cfg, qRes, tRes, stRes, subRes, bRes, lRes] = await Promise.all([
       apiFetch('/api/admin/overview'),
       apiFetch('/api/admin/config'),
       apiFetch('/api/admin/questions?limit=50'),
       apiFetch('/api/tests?includeUnpublished=true'),
       apiFetch('/api/admin/students'),
-      apiFetch('/api/tests/subjects')
+      apiFetch('/api/tests/subjects'),
+      apiFetch('/api/admin/books'),
+      apiFetch('/api/admin/lessons')
     ]);
     setOverview(ov);
     setConfig(cfg);
@@ -84,7 +97,20 @@ export default function AdminPanelPage() {
     setTests(tRes || []);
     setStudents(stRes || []);
     setSubjects(subRes || []);
+    setBooks(bRes || []);
+    setLessons(lRes || []);
+    if (bRes?.length > 0 && !selectedBookId) {
+      setSelectedBookId(String(bRes[0].id));
+      setChForm((prev) => ({ ...prev, book_id: String(bRes[0].id) }));
+      apiFetch(`/api/admin/books/${bRes[0].id}/chapters`).then(setBookChapters).catch(() => {});
+    }
   };
+
+  useEffect(() => {
+    if (selectedBookId) {
+      apiFetch(`/api/admin/books/${selectedBookId}/chapters`).then(setBookChapters).catch(() => {});
+    }
+  }, [selectedBookId]);
 
   useEffect(() => {
     loadAll().catch((err) => setStatusMsg(err.message));
@@ -176,6 +202,74 @@ export default function AdminPanelPage() {
     setCaForm({ ...caForm, title: '', summary: '' });
   };
 
+  const handleAddBook = async (e) => {
+    e.preventDefault();
+    await apiFetch('/api/admin/books', { method: 'POST', body: JSON.stringify(bForm) });
+    setStatusMsg(`Digital Book "${bForm.title}" added!`);
+    setBForm({ title: '', subject: 'General Studies', category: 'General Studies', subtitle: '', description: '' });
+    loadAll();
+  };
+
+  const handleAddChapter = async (e) => {
+    e.preventDefault();
+    const targetBook = chForm.book_id || selectedBookId;
+    await apiFetch('/api/admin/chapters', {
+      method: 'POST',
+      body: JSON.stringify({
+        book_id: Number(targetBook),
+        title: chForm.title,
+        subtitle: chForm.subtitle,
+        status: chForm.status,
+        overview: chForm.overview,
+        sections_json: chForm.section_heading ? [{ id: `sec-${Date.now()}`, heading: chForm.section_heading, body: chForm.section_body }] : [],
+        revision_notes_json: chForm.revision_note ? [chForm.revision_note] : []
+      })
+    });
+    setStatusMsg(`Chapter "${chForm.title}" added!`);
+    setChForm({ ...chForm, title: '', subtitle: '', overview: '', section_heading: '', section_body: '', revision_note: '' });
+    apiFetch(`/api/admin/books/${targetBook}/chapters`).then(setBookChapters);
+  };
+
+  const handleDeleteChapter = async (id) => {
+    if (!confirm('Delete this chapter?')) return;
+    await apiFetch(`/api/admin/chapters/${id}`, { method: 'DELETE' });
+    apiFetch(`/api/admin/books/${selectedBookId}/chapters`).then(setBookChapters);
+  };
+
+  const handleAddLesson = async (e) => {
+    e.preventDefault();
+    await apiFetch('/api/admin/lessons', {
+      method: 'POST',
+      body: JSON.stringify({
+        course_type: lForm.course_type,
+        subject: lForm.subject,
+        level: Number(lForm.level),
+        lesson_order: Number(lForm.lesson_order),
+        title: lForm.title,
+        subtitle: lForm.subtitle,
+        content_json: {
+          what_is_it: lForm.what_is_it,
+          why_use_it: 'Helps solve AP Constable questions quickly and accurately.',
+          simple_example: lForm.simple_example,
+          step_by_step: ['Read the example carefully and practise step by step.'],
+          shortcut: 'Break the problem into small pieces first.',
+          easy_practice: [],
+          exam_test: [],
+          revision: [lForm.what_is_it]
+        }
+      })
+    });
+    setStatusMsg(`Lesson "${lForm.title}" added!`);
+    setLForm({ ...lForm, title: '', subtitle: '', what_is_it: '', simple_example: '' });
+    loadAll();
+  };
+
+  const handleDeleteLesson = async (id) => {
+    if (!confirm('Delete this lesson?')) return;
+    await apiFetch(`/api/admin/lessons/${id}`, { method: 'DELETE' });
+    loadAll();
+  };
+
   return (
     <Layout>
       <div className="space-y-6">
@@ -224,6 +318,8 @@ export default function AdminPanelPage() {
         <div className="flex flex-wrap gap-2">
           {[
             { id: 'pattern', label: 'Exam Pattern (2027 Config)', icon: Settings },
+            { id: 'books', label: `Digital Books & Chapters (${books.length})`, icon: BookOpen },
+            { id: 'lessons', label: `Beginner Lessons (${lessons.length})`, icon: GraduationCap },
             { id: 'questions', label: 'Question Bank & CSV/Excel', icon: Database },
             { id: 'tests', label: 'Manage & Schedule Tests', icon: FilePlus2 },
             { id: 'students', label: 'Students & Performance', icon: Users },
@@ -493,6 +589,100 @@ export default function AdminPanelPage() {
               Publish Current Affairs Article
             </button>
           </form>
+        )}
+
+        {/* 6. DIGITAL BOOKS & CHAPTERS CMS */}
+        {tab === 'books' && (
+          <div className="space-y-6">
+            <form onSubmit={handleAddBook} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+              <h3 className="text-base font-extrabold">Add New Digital Book</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <input required placeholder="Book Title" value={bForm.title} onChange={(e) => setBForm({ ...bForm, title: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+                <input required placeholder="Subject" value={bForm.subject} onChange={(e) => setBForm({ ...bForm, subject: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+                <input placeholder="Subtitle" value={bForm.subtitle} onChange={(e) => setBForm({ ...bForm, subtitle: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+              </div>
+              <button type="submit" className="px-4 py-2 rounded-xl bg-[#0F2557] text-white text-xs font-bold cursor-pointer">Create Book</button>
+            </form>
+
+            <form onSubmit={handleAddChapter} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+              <h3 className="text-base font-extrabold">Add / Populate Book Chapter</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <select value={selectedBookId} onChange={(e) => { setSelectedBookId(e.target.value); setChForm({ ...chForm, book_id: e.target.value }); }} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">
+                  {books.map((b) => <option key={b.id} value={b.id}>{b.title}</option>)}
+                </select>
+                <input required placeholder="Chapter Title" value={chForm.title} onChange={(e) => setChForm({ ...chForm, title: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+                <select value={chForm.status} onChange={(e) => setChForm({ ...chForm, status: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs">
+                  <option value="populated">Status: Populated</option>
+                  <option value="pending">Status: Pending</option>
+                </select>
+              </div>
+              <textarea rows={2} placeholder="Chapter Overview" value={chForm.overview} onChange={(e) => setChForm({ ...chForm, overview: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input placeholder="First Section Heading" value={chForm.section_heading} onChange={(e) => setChForm({ ...chForm, section_heading: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+                <input placeholder="Revision Note" value={chForm.revision_note} onChange={(e) => setChForm({ ...chForm, revision_note: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+              </div>
+              <textarea rows={3} placeholder="Lesson Content / Explanation" value={chForm.section_body} onChange={(e) => setChForm({ ...chForm, section_body: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+              <button type="submit" className="px-5 py-2 rounded-xl bg-orange-500 text-white text-xs font-bold cursor-pointer">Save Chapter</button>
+            </form>
+
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div className="p-4 border-b border-slate-100 dark:border-slate-800 font-bold text-sm">Chapters in Selected Book ({bookChapters.length})</div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-80 overflow-y-auto">
+                {bookChapters.map((c) => (
+                  <div key={c.id} className="p-3.5 flex items-center justify-between text-xs">
+                    <div>
+                      <span className="font-bold text-orange-600 mr-2">Ch.{c.chapter_number}</span>
+                      <span className="font-bold">{c.title}</span>
+                      <span className={`ml-2 px-2 py-0.5 rounded text-[10px] font-bold ${c.status === 'populated' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}`}>{c.status}</span>
+                    </div>
+                    <button onClick={() => handleDeleteChapter(c.id)} className="text-rose-500 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 7. BEGINNER LESSONS CMS */}
+        {tab === 'lessons' && (
+          <div className="space-y-6">
+            <form onSubmit={handleAddLesson} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3">
+              <h3 className="text-base font-extrabold">Add Beginner / Course Lesson</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <select value={lForm.course_type} onChange={(e) => setLForm({ ...lForm, course_type: e.target.value })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">
+                  <option value="maths_from_zero">Maths From Zero</option>
+                  <option value="english_course">English Course</option>
+                  <option value="reasoning_course">Reasoning Course</option>
+                  <option value="gk_easy_mode">GK & GS Easy Mode</option>
+                </select>
+                <select value={lForm.level} onChange={(e) => setLForm({ ...lForm, level: Number(e.target.value) })} className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs font-bold">
+                  <option value={0}>Level 0 (Foundation)</option>
+                  <option value={1}>Level 1 (Basic)</option>
+                  <option value={2}>Level 2 (Intermediate)</option>
+                  <option value={3}>Level 3 (Advanced)</option>
+                </select>
+                <input required placeholder="Lesson Title" value={lForm.title} onChange={(e) => setLForm({ ...lForm, title: e.target.value })} className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+              </div>
+              <textarea required rows={2} placeholder="What Is It? (Simple English Explanation)" value={lForm.what_is_it} onChange={(e) => setLForm({ ...lForm, what_is_it: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+              <textarea required rows={2} placeholder="Simple Everyday Example (Money / Chocolates / Daily Life)" value={lForm.simple_example} onChange={(e) => setLForm({ ...lForm, simple_example: e.target.value })} className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs" />
+              <button type="submit" className="px-5 py-2 rounded-xl bg-orange-500 text-white text-xs font-bold cursor-pointer">Save Lesson</button>
+            </form>
+
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div className="p-4 border-b border-slate-100 dark:border-slate-800 font-bold text-sm">All Course Lessons ({lessons.length})</div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-96 overflow-y-auto">
+                {lessons.map((l) => (
+                  <div key={l.id} className="p-3.5 flex items-center justify-between text-xs">
+                    <div>
+                      <span className="font-bold text-orange-600 mr-2">[{l.course_type} • L{l.level}]</span>
+                      <span className="font-bold">{l.title}</span>
+                    </div>
+                    <button onClick={() => handleDeleteLesson(l.id)} className="text-rose-500 cursor-pointer"><Trash2 className="w-4 h-4" /></button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </Layout>

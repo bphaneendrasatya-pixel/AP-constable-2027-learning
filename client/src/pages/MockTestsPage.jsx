@@ -16,6 +16,7 @@ export default function MockTestsPage() {
   const [loading, setLoading] = useState(true);
 
   const [activeTab, setActiveTab] = useState(searchParams.get('category') || 'all');
+  const [formatFilter, setFormatFilter] = useState('all');
   const [subjectFilter, setSubjectFilter] = useState(searchParams.get('subject') || 'all');
   const [difficultyFilter, setDifficultyFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -44,6 +45,7 @@ export default function MockTestsPage() {
           return false;
         }
       }
+      if (formatFilter !== 'all' && item.test_format !== formatFilter) return false;
       if (subjectFilter !== 'all' && item.subject !== subjectFilter) return false;
       if (difficultyFilter !== 'all' && item.difficulty !== difficultyFilter) return false;
       if (searchQuery.trim()) {
@@ -52,7 +54,7 @@ export default function MockTestsPage() {
       }
       return true;
     });
-  }, [tests, activeTab, subjectFilter, difficultyFilter, searchQuery]);
+  }, [tests, activeTab, formatFilter, subjectFilter, difficultyFilter, searchQuery]);
 
   const handleStartOrResume = async (testId, forceNew = false) => {
     try {
@@ -108,6 +110,32 @@ export default function MockTestsPage() {
               }`}
             >
               {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Test Format Filters (20Q / 50Q / 100Q / 200Q / Chapter-Wise / Weekly / Final Sim) */}
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { id: 'all', label: 'All Formats' },
+            { id: '20_q', label: '20-Q Quick Tests' },
+            { id: '50_q', label: '50-Q Sectional' },
+            { id: '100_q', label: '100-Q Mini Mocks' },
+            { id: '200_q', label: '200-Q Full Tests' },
+            { id: 'chapter_wise', label: 'Chapter-Wise Tests' },
+            { id: 'weekly', label: 'Weekly Exams' },
+            { id: 'final_simulation', label: 'Final Simulations' }
+          ].map((fmt) => (
+            <button
+              key={fmt.id}
+              onClick={() => setFormatFilter(fmt.id)}
+              className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer ${
+                formatFilter === fmt.id
+                  ? 'bg-orange-500 text-white'
+                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              {fmt.label}
             </button>
           ))}
         </div>
